@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WORK IN PROGRESS</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: #000;
+      overflow: hidden;
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .screen h1 {
+      font-size: clamp(1.1rem, 3.8vw, 2.4rem);
+      font-weight: 400;
+      letter-spacing: .18em;
+      color: #fff;
+      text-shadow: 0 0 32px rgba(255,30,0,.35), 0 0 8px rgba(255,255,255,.15);
+      animation: flicker 7s infinite;
+      margin-bottom: .5rem;
+    }
+
+    .screen h2 {
+      font-size: clamp(.9rem, 2.8vw, 1.6rem);
+      font-weight: 400;
+      letter-spacing: .18em;
+      color: #fff;
+      text-shadow: 0 0 24px rgba(255,20,0,.4);
+      margin-bottom: 1.4rem;
+      text-align: center;
+    }
+
+    .screen p {
+      font-size: .65rem;
+      letter-spacing: .14em;
+      color: #444;
+      text-align: center;
+      line-height: 2.2;
+      max-width: 460px;
+    }
+
+    .screen p span { color: #770000; }
+
+    .subtitle {
+      font-size: .65rem;
+      letter-spacing: .28em;
+      color: #3a3a3a;
+      margin-bottom: 3rem;
+    }
+
+    .note {
+      margin-top: 2.6rem;
+      font-size: .58rem;
+      color: #1d1d1d;
+      letter-spacing: .12em;
+      text-align: center;
+      line-height: 2.2;
+    }
+
+    .btn {
+      background: transparent;
+      border: 1px solid #282828;
+      color: #505050;
+      font-size: .72rem;
+      letter-spacing: .25em;
+      padding: .75rem 2.4rem;
+      cursor: pointer;
+      transition: border-color .3s, color .3s;
+    }
+
+    .btn:hover        { border-color: #aaa; color: #aaa; }
+    .btn.danger:hover { border-color: #cc0000; color: #cc0000; }
+
+    .btn-ghost {
+      background: transparent;
+      border: none;
+      color: #252525;
+      font-size: .58rem;
+      letter-spacing: .2em;
+      margin-top: 1rem;
+      cursor: pointer;
+      transition: color .3s;
+    }
+
+    .btn-ghost:hover { color: #555; }
+
+    #sc-url {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #282828;
+      color: #b0b0b0;
+      font-size: .82rem;
+      padding: .7rem .5rem;
+      width: 460px;
+      max-width: 90vw;
+      outline: none;
+      letter-spacing: .05em;
+      transition: border-color .3s;
+    }
+
+    #sc-url::placeholder { color: #2a2a2a; }
+    #sc-url:focus        { border-bottom-color: #777; }
+    #enter-btn           { margin-top: 1.8rem; }
+
+    /* ── VHS overlay ─────────────────────────────────────── */
+    #vhs {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 500;
+      display: none;
+    }
+
+    #scanlines {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent, transparent 2px,
+        rgba(0,0,0,.07) 2px, rgba(0,0,0,.07) 4px
+      );
+    }
+
+    #vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 26%, rgba(0,0,0,.9) 100%);
+    }
+
+    #noise-canvas {
+      position: absolute;
+      inset: 0;
+      opacity: .03;
+      mix-blend-mode: screen;
+    }
+
+    #glitch-strip {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      background: rgba(255,255,255,.05);
+    }
+
+    #timestamp {
+      position: absolute;
+      bottom: 34px;
+      right: 18px;
+      color: rgba(255,255,255,.32);
+      font-size: .64rem;
+      letter-spacing: .1em;
+      text-shadow: 1px 0 3px rgba(160,0,0,.4);
+    }
+
+    #audio-status {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      font-size: .56rem;
+      letter-spacing: .16em;
+      color: #1e1e1e;
+    }
+
+    /* ── Beat-drop blackout ──────────────────────────────── */
+    #blackout {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 800;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ── Chromatic aberration overlay ───────────────────── */
+    /* Faint red left / blue right fringe that flashes on beats */
+    #chroma-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 550;
+      opacity: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(180,0,0,.07) 0%,
+        transparent 28%,
+        transparent 72%,
+        rgba(0,50,200,.07) 100%
+      );
+      transition: opacity 0.04s;
+    }
+
+    /* ── SoundCloud player ───────────────────────────────── */
+    #sc-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 600;
+      transform: translateY(100%);
+      transition: transform .35s ease;
+    }
+
+    #sc-panel.open { transform: translateY(0); }
+
+    #sc-iframe {
+      width: 100%;
+      height: 166px;
+      border: none;
+      display: block;
+    }
+
+    #sc-tab {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,.92);
+      border: 1px solid #1a1a1a;
+      color: #303030;
+      font-size: .56rem;
+      letter-spacing: .22em;
+      padding: 5px 18px;
+      cursor: pointer;
+      z-index: 700;
+      transition: border-color .3s, color .3s;
+      display: none;
+    }
+
+    #sc-tab:hover { border-color: #555; color: #777; }
+
+    #hint {
+      position: fixed;
+      bottom: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #1a1a1a;
+      font-size: .5rem;
+      letter-spacing: .16em;
+      z-index: 600;
+      display: none;
+      white-space: nowrap;
+    }
+
+    @keyframes flicker {
+      0%, 91%, 100% { opacity: 1;   }
+      92%            { opacity: .10; }
+      93%            { opacity: 1;   }
+      95%            { opacity: .04; }
+      96%            { opacity: .95; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="start-screen" class="screen">
+    <h1>WORK IN PROGRESS</h1>
+    <p class="subtitle">SPATIAL AUDIO VISUALIZER — BUILD 0.1</p>
+    <input id="sc-url" type="text" placeholder="paste a soundcloud track url" spellcheck="false" />
+    <button id="enter-btn" class="btn" onclick="goToCapture()">ENTER TRANSMISSION</button>
+    <p class="note">
+      AUDIO IS CAPTURED DIRECTLY FROM YOUR BROWSER TAB<br>
+      NO MICROPHONE REQUIRED — FULL FFT ANALYSIS<br>
+      WASD + MOUSE TO MOVE — VR BUTTON FOR HEADSET
+    </p>
+  </div>
+
+  <div id="capture-screen" class="screen" style="display:none">
+    <h2>CAPTURE AUDIO</h2>
+    <p>
+      Click the button below and your browser will ask what to share.<br>
+      Select <span>This Tab</span> and make sure<br>
+      <span>Share tab audio</span> is ticked before you confirm.<br><br>
+      The visualizer reads the live audio signal directly from the tab.
+    </p>
+    <br>
+    <button id="share-btn" class="btn danger" onclick="initTabCapture()">SHARE THIS TAB</button>
+    <button class="btn-ghost" onclick="skipCapture()">skip — use simulation</button>
+  </div>
+
+  <div id="vhs">
+    <canvas id="noise-canvas"></canvas>
+    <div id="scanlines"></div>
+    <div id="vignette"></div>
+    <div id="glitch-strip"></div>
+    <div id="timestamp"></div>
+    <div id="audio-status">WAITING</div>
+  </div>
+
+  <div id="blackout"></div>
+  <div id="chroma-overlay"></div>
+
+  <div id="sc-panel">
+    <iframe id="sc-iframe" allow="autoplay" scrolling="no"></iframe>
+  </div>
+  <button id="sc-tab" onclick="togglePlayer()">▲ PLAYER</button>
+  <div id="hint">WASD — MOVE &nbsp;|&nbsp; MOUSE — LOOK &nbsp;|&nbsp; CLICK TO LOCK CURSOR</div>
+
+  <!-- ═══════════════════ A-FRAME SCENE ════════════════════ -->
+  <a-scene
+    id="scene"
+    style="display:none"
+    fog="type:exponential; color:#000000; density:0.09"
+    renderer="antialias:false; colorManagement:true; pixelRatio:0.75"
+    vr-mode-ui="enabled:true"
+    background="color:#000000">
+
+    <a-assets>
+      <!-- Eye texture — redrawn every frame with pupil dilation and blinks -->
+      <canvas id="eye-canvas" width="256" height="256"></canvas>
+      <!-- Shadow texture — drawn once at init, a dark radial gradient -->
+      <canvas id="shadow-canvas" width="256" height="256"></canvas>
+    </a-assets>
+
+    <a-entity id="rig" position="0 1.6 0">
+      <a-camera
+        look-controls="pointerLockEnabled:true"
+        wasd-controls="acceleration:10; fly:false">
+      </a-camera>
+    </a-entity>
+
+    <a-light type="ambient"   color="#010101" intensity="2.5"></a-light>
+    <a-light id="blob-light"  type="point" position="0 2 0"  color="#1e0000" intensity="1.2" distance="20"></a-light>
+    <a-light id="blob-light2" type="point" position="0 2 -7" color="#150000" intensity="0.8" distance="14"></a-light>
+
+    <!-- Shadow pooled below the blob — implies a surface without showing one -->
+    <a-plane id="blob-shadow"
+      rotation="-90 0 0"
+      position="0 0.02 -7"
+      width="1" height="1"
+      material="src:#shadow-canvas; transparent:true; shader:flat; opacity:0.5; depthWrite:false">
+    </a-plane>
+
+    <!-- Main blob -->
+    <a-entity id="blob-rig" position="0 2.2 -7">
+
+      <a-sphere id="blob-core" blob="speed:1.2"
+        radius="1.2" segments-width="48" segments-height="48"
+        material="color:#120000; roughness:0.10; metalness:0.88; emissive:#1e0000; emissiveIntensity:0.9">
+      </a-sphere>
+
+      <a-sphere id="blob-shell" blob="speed:0.52"
+        radius="1.55" segments-width="22" segments-height="22"
+        material="color:#1a0000; wireframe:true; opacity:0.12; transparent:true">
+      </a-sphere>
+
+      <!-- Inner filament — beats hard, reveals the eye behind it during heartbeat -->
+      <a-sphere id="blob-inner" radius="0.36"
+        material="color:#cc0000; roughness:0; metalness:1; emissive:#cc0000; emissiveIntensity:2.5; opacity:0.9; transparent:true">
+      </a-sphere>
+
+      <a-sphere id="blob-aura" radius="2.5"
+        material="color:#2a0000; opacity:0.05; transparent:true; side:back">
+      </a-sphere>
+
+    </a-entity>
+
+    <!-- Eye plane — sits just outside blob-rig hierarchy so lookAt works in world space -->
+    <!-- Positioned at blob world center + 1.3 forward toward camera -->
+    <a-entity id="eye-pivot" position="0 2.2 -5.7">
+      <a-plane id="eye-plane" width="0.9" height="0.9"
+        material="src:#eye-canvas; transparent:true; shader:flat; opacity:0.0; alphaTest:0.01">
+      </a-plane>
+    </a-entity>
+
+    <!-- Orbiting satellites — positions driven programmatically for decay state machine -->
+    <a-entity id="orbit-rig" position="0 2.2 -7">
+      <a-sphere id="orb-a" blob="speed:2.6"
+        radius="0.30" segments-width="16" segments-height="16"
+        material="color:#0e0000; roughness:0.06; metalness:0.85; emissive:#0e0000; emissiveIntensity:1.2">
+      </a-sphere>
+      <a-sphere id="orb-b" blob="speed:1.9"
+        radius="0.21" segments-width="14" segments-height="14"
+        material="color:#0c0000; roughness:0.08; metalness:0.8; emissive:#0c0000; emissiveIntensity:1.0">
+      </a-sphere>
+      <a-sphere id="orb-c" blob="speed:3.4"
+        radius="0.16" segments-width="12" segments-height="12"
+        material="color:#0b0000; roughness:0.10; metalness:0.75; emissive:#0b0000; emissiveIntensity:0.9">
+      </a-sphere>
+    </a-entity>
+
+    <!-- Void depth layers — large translucent planes at increasing depth.
+         They catch faint red light from the blob and give the darkness texture. -->
+    <a-plane id="void-d1"
+      position="0 2 -18"
+      width="42" height="22"
+      material="color:#030000; opacity:0.10; transparent:true; shader:flat; side:double">
+    </a-plane>
+    <a-plane id="void-d2"
+      position="-2 3 -36" rotation="0 8 0"
+      width="58" height="30"
+      material="color:#020000; opacity:0.07; transparent:true; shader:flat; side:double">
+    </a-plane>
+    <a-plane id="void-d3"
+      position="3 1 -60" rotation="0 -12 3"
+      width="74" height="40"
+      material="color:#010000; opacity:0.05; transparent:true; shader:flat; side:double">
+    </a-plane>
+
+  </a-scene>
+
+  <script>
+
+    // ─────────────────────────────────────────────────────────
+    // BLOB COMPONENT
+    //
+    // Five layered noise functions:
+    //   1. Base undulation   — mids, always present
+    //   2. Turbulence        — energy + treble
+    //   3. Rounded bulges    — bass, exponent 2.2 keeps them soft
+    //   4. Treble shimmer    — high-freq surface ripple
+    //   5. Beat impulse      — single push on detected beat
+    // ─────────────────────────────────────────────────────────
+    AFRAME.registerComponent('blob', {
+      schema: { speed: { default: 1.0 } },
+
+      init() {
+        this.originalPositions = null;
+        // Reusable vec so we don't allocate inside tick
+        this._camPos = new THREE.Vector3();
+      },
+
+      tick(time) {
+        const mesh = this.el.getObject3D('mesh');
+        if (!mesh || !mesh.geometry) return;
+
+        const geo = mesh.geometry;
+
+        if (!this.originalPositions) {
+          if (!geo.attributes || !geo.attributes.position) return;
+          this.originalPositions = Float32Array.from(geo.attributes.position.array);
+        }
+
+        const t    = (time * 0.001) * this.data.speed;
+        const pos  = geo.attributes.position;
+        const orig = this.originalPositions;
+
+        const energyPow = Math.pow(Math.max(0, sEnergy), 0.75);
+        const bassPow   = Math.pow(Math.max(0, sBass),   0.72);
+        const midAmt    = Math.max(0, sMid);
+        const trebleAmt = Math.max(0, sTreble);
+
+        // Heartbeat adds a low-level pulse when the music goes silent
+        const hbAdd = heartbeatPulse * 0.6;
+
+        for (let i = 0; i < pos.count; i++) {
+          const ox = orig[i * 3],
+                oy = orig[i * 3 + 1],
+                oz = orig[i * 3 + 2];
+
+          const len = Math.sqrt(ox*ox + oy*oy + oz*oz) || 1;
+          const nx = ox / len, ny = oy / len, nz = oz / len;
+
+          const base = (
+            Math.sin(nx*2.8 + t*0.7 + ny*1.6) * Math.cos(nz*2.4 - t*0.5) * 0.5 +
+            Math.sin(ny*3.2 + t*1.0 - nz*1.8) * Math.cos(nx*2.9 + t*0.7) * 0.35 +
+            Math.sin(nz*2.1 - t*0.6 + nx*2.2) * 0.25
+          ) * (0.25 + midAmt * 0.55 + hbAdd);
+
+          const turb = (
+            Math.sin(nx*6.1 + t*2.2 + nz*4.3) * Math.cos(ny*5.8 - t*1.8) * 0.7 +
+            Math.sin(ny*7.4 + t*3.1 - nx*5.2) * 0.5
+          ) * (energyPow * 0.7 + trebleAmt * 0.4);
+
+          const s1 = Math.sin(nx*9.3  + t*4.5 + ny*7.1 + nz*5.6);
+          const s2 = Math.sin(ny*11.2 - t*5.8 + nz*8.4 + nx*6.7);
+          const s3 = Math.sin(nz*8.7  + t*3.9 - nx*10.1 + ny*7.3);
+          const bulge = (
+            Math.pow(Math.max(0, s1), 2.2) * 0.85 +
+            Math.pow(Math.max(0, s2), 2.8) * 0.65 +
+            Math.pow(Math.max(0, s3), 2.2) * 0.52
+          ) * bassPow;
+
+          const shimmer = (
+            Math.sin(nx*18.4 + t*7.2 + nz*15.3) * 0.22 +
+            Math.sin(ny*22.1 - t*9.5 + nx*17.6)  * 0.18
+          ) * trebleAmt;
+
+          const beatPush = beatNow
+            ? Math.pow(Math.max(0, Math.sin(nx*14 + ny*12 + nz*11 + t*9)), 2.5) * 0.85
+            : 0;
+
+          const total = base + turb + bulge + shimmer + beatPush;
+          const scale = 0.14 + energyPow * 0.88 + bassPow * 0.78 + hbAdd * 0.5;
+
+          pos.setXYZ(i,
+            ox + nx * total * scale,
+            oy + ny * total * scale,
+            oz + nz * total * scale
+          );
+        }
+
+        pos.needsUpdate = true;
+        geo.computeVertexNormals();
+      }
+    });
+
+
+    // ─────────────────────────────────────────────────────────
+    // AUDIO STATE
+    // ─────────────────────────────────────────────────────────
+    let subBass = 0, bass = 0, mid = 0, treble = 0, energy = 0;
+    let sSubBass = 0, sBass = 0, sMid = 0, sTreble = 0, sEnergy = 0;
+
+    let beatNow        = false;
+    let lastBeatTime   = 0;
+    let beatDropActive = false;
+
+    const beatHistory = new Array(43).fill(0);
+
+    let audioCtx   = null;
+    let analyser   = null;
+    let fftData    = null;
+    let audioReady = false;
+
+
+    // ─────────────────────────────────────────────────────────
+    // HEARTBEAT STATE
+    // Activates when energy stays below threshold for >2.5s.
+    // The blob pulses slowly on its own — like something breathing.
+    // ─────────────────────────────────────────────────────────
+    let heartbeatPulse = 0;
+
+    const heartbeat = {
+      active:       false,
+      phase:        0,
+      silenceTimer: 0,
+    };
+
+
+    // ─────────────────────────────────────────────────────────
+    // EYE STATE
+    // An eye embedded in the blob surface. Blinks on its own
+    // schedule, looks in different directions, dilates with bass.
+    // Most visible during heartbeat / silence.
+    // ─────────────────────────────────────────────────────────
+    let eyeCtx     = null;
+    let eyeOpacity = 0;
+
+    const eye = {
+      blinkPhase:    'open',   // 'open' | 'closing' | 'closed' | 'opening'
+      blinkProgress: 0,
+      lastBlink:     Date.now(),
+      nextBlinkIn:   4000 + Math.random() * 5000,
+      irisRotation:  0,
+      lookX:         0,
+      lookY:         0,
+      targetX:       0,
+      targetY:       0,
+      nextLook:      Date.now() + 3000,
+    };
+
+    // Reusable vector — avoids allocating inside the render loop
+    const _camWorldPos = new THREE.Vector3();
+
+
+    // ─────────────────────────────────────────────────────────
+    // ORBITAL DECAY STATE
+    // Each satellite has its own lifecycle:
+    //   ORBIT → DECAYING → ABSORBED → EMERGING → ORBIT
+    // Triggered by beat drops or on a random timer.
+    // ─────────────────────────────────────────────────────────
+    const satellites = [
+      { angle: 0,           radius: 3.1, baseRadius: 3.1, height:  0.3, speed:  0.008, state: 'ORBIT', stateTimer: 0, absorbFor: 0 },
+      { angle: Math.PI,     radius: 2.5, baseRadius: 2.5, height: -0.5, speed: -0.006, state: 'ORBIT', stateTimer: 0, absorbFor: 0 },
+      { angle: Math.PI*0.5, radius: 2.9, baseRadius: 2.9, height:  1.5, speed:  0.011, state: 'ORBIT', stateTimer: 0, absorbFor: 0 },
+    ];
+
+    let nextDecayTime = Date.now() + 18000 + Math.random() * 22000;
+
+
+    // ─────────────────────────────────────────────────────────
+    // CHROMATIC ABERRATION STATE
+    // ─────────────────────────────────────────────────────────
+    const chroma = { cooldown: 0 };
+
+
+    // ─────────────────────────────────────────────────────────
+    // INVERSION STATE
+    // Rare — flips the whole scene to negative for ~1.2s.
+    // 45-second minimum cooldown between triggers.
+    // ─────────────────────────────────────────────────────────
+    const inversion = { active: false, lastTime: 0 };
+
+
+    // ─────────────────────────────────────────────────────────
+    // DOM REFERENCES
+    // Resolved once after scene launch — never touched again.
+    // ─────────────────────────────────────────────────────────
+    const dom = {};
+
+    function cacheDom() {
+      dom.rig          = document.getElementById('rig');
+      dom.cam          = document.querySelector('[camera]');
+      dom.scene        = document.getElementById('scene');
+      dom.blobCore     = document.getElementById('blob-core');
+      dom.blobShell    = document.getElementById('blob-shell');
+      dom.blobInner    = document.getElementById('blob-inner');
+      dom.blobAura     = document.getElementById('blob-aura');
+      dom.blobShadow   = document.getElementById('blob-shadow');
+      dom.eyePivot     = document.getElementById('eye-pivot');
+      dom.eyePlane     = document.getElementById('eye-plane');
+      dom.orbitRig     = document.getElementById('orbit-rig');
+      dom.orbA         = document.getElementById('orb-a');
+      dom.orbB         = document.getElementById('orb-b');
+      dom.orbC         = document.getElementById('orb-c');
+      dom.lightMain    = document.getElementById('blob-light');
+      dom.lightFill    = document.getElementById('blob-light2');
+      dom.voidD1       = document.getElementById('void-d1');
+      dom.voidD2       = document.getElementById('void-d2');
+      dom.voidD3       = document.getElementById('void-d3');
+      dom.vhs          = document.getElementById('vhs');
+      dom.blackout     = document.getElementById('blackout');
+      dom.glitch       = document.getElementById('glitch-strip');
+      dom.chromaEl     = document.getElementById('chroma-overlay');
+      dom.timestamp    = document.getElementById('timestamp');
+      dom.audioStatus  = document.getElementById('audio-status');
+      dom.scPanel      = document.getElementById('sc-panel');
+      dom.scTab        = document.getElementById('sc-tab');
+      dom.hint         = document.getElementById('hint');
+      dom.scIframe     = document.getElementById('sc-iframe');
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // SCREEN FLOW
+    // ─────────────────────────────────────────────────────────
+    let scUrl = '';
+
+    function goToCapture() {
+      scUrl = document.getElementById('sc-url').value.trim();
+      document.getElementById('start-screen').style.display  = 'none';
+      document.getElementById('capture-screen').style.display = 'flex';
+    }
+
+    async function initTabCapture() {
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true,
+          preferCurrentTab: true,
+        });
+
+        stream.getVideoTracks().forEach(t => t.stop());
+
+        if (stream.getAudioTracks().length === 0) {
+          alert('No audio track found — make sure "Share tab audio" is checked.');
+          return;
+        }
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize               = 2048;
+        analyser.smoothingTimeConstant = 0.0;
+        analyser.minDecibels           = -90;
+        analyser.maxDecibels           = -10;
+
+        audioCtx.createMediaStreamSource(stream).connect(analyser);
+        fftData = new Uint8Array(analyser.frequencyBinCount);
+
+        audioReady = true;
+        launchScene();
+        dom.audioStatus.textContent = 'ANALYZING';
+        dom.audioStatus.style.color = '#660000';
+
+      } catch (err) {
+        if (err.name !== 'NotAllowedError') skipCapture();
+      }
+    }
+
+    function skipCapture() {
+      launchScene();
+      startSimulation();
+    }
+
+    function launchScene() {
+      document.getElementById('capture-screen').style.display = 'none';
+
+      cacheDom();
+      initEyeCanvas();
+      initShadowCanvas();
+
+      dom.scene.style.display = 'block';
+      dom.vhs.style.display   = 'block';
+      dom.scTab.style.display = 'block';
+      dom.hint.style.display  = 'block';
+
+      if (scUrl) {
+        dom.scIframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(scUrl)}&color=%23cc0000&auto_play=true&hide_related=true&show_comments=false&show_user=false&show_teaser=false`;
+      }
+
+      requestAnimationFrame(loop);
+      setInterval(tickTimestamp, 1000);
+      tickTimestamp();
+      startNoise();
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // FFT BAND EXTRACTION
+    // Bin width ≈ 21.5 Hz  (44100 / 2048, 1024 bins)
+    //   Sub-bass  20–80 Hz   → bins  1–3
+    //   Bass      80–250 Hz  → bins  4–11
+    //   Mid       250Hz–2kHz → bins 12–93
+    //   Treble    2–8 kHz    → bins 94–372
+    // ─────────────────────────────────────────────────────────
+    function readFFT() {
+      if (!audioReady || !analyser) return;
+      analyser.getByteFrequencyData(fftData);
+
+      const N = fftData.length;
+      function avg(lo, hi) {
+        let sum = 0;
+        const end = Math.min(hi, N - 1);
+        for (let i = lo; i <= end; i++) sum += fftData[i];
+        return sum / ((end - lo + 1) * 255);
+      }
+
+      subBass = avg(1, 3);
+      bass    = avg(4, 11);
+      mid     = avg(12, 93);
+      treble  = avg(94, 372);
+      energy  = subBass*0.25 + bass*0.38 + mid*0.25 + treble*0.12;
+
+      sSubBass += 0.28 * (subBass - sSubBass);
+      sBass    += 0.30 * (bass    - sBass);
+      sMid     += 0.38 * (mid     - sMid);
+      sTreble  += 0.55 * (treble  - sTreble);
+      sEnergy  += 0.30 * (energy  - sEnergy);
+
+      detectBeat();
+    }
+
+    function detectBeat() {
+      beatHistory.shift();
+      beatHistory.push(bass);
+
+      const average   = beatHistory.reduce((a, b) => a + b, 0) / beatHistory.length;
+      const threshold = average * 1.55 + 0.08;
+      const now       = Date.now();
+
+      beatNow = bass > threshold && (now - lastBeatTime) > 160;
+      if (beatNow) lastBeatTime = now;
+
+      // Beat drop: last 4 frames are dramatically louder than the previous 20
+      const recentAvg = beatHistory.slice(-4).reduce((a, b) => a + b, 0) / 4;
+      const pastAvg   = beatHistory.slice(0, 20).reduce((a, b) => a + b, 0) / 20;
+
+      if (recentAvg > pastAvg * 2.4 && recentAvg > 0.45 && (now - lastBeatTime) > 1200) {
+        triggerBlackout();
+        lastBeatTime = now;
+      }
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // SIMULATION FALLBACK
+    // ─────────────────────────────────────────────────────────
+    let simT = 0, simRunning = false;
+
+    function startSimulation() {
+      if (simRunning) return;
+      simRunning = true;
+      dom.audioStatus.textContent = 'SIMULATED';
+
+      function tick() {
+        simT += 0.038;
+        subBass = 0.18 + 0.20 * Math.abs(Math.sin(simT * 0.70));
+        bass    = 0.20 + 0.22 * Math.sin(simT * 0.82) + 0.10 * Math.abs(Math.sin(simT * 2.5));
+        mid     = 0.15 + 0.15 * Math.sin(simT * 1.50) + 0.06 * Math.sin(simT * 3.9);
+        treble  = 0.08 + 0.07 * Math.sin(simT * 2.30) + 0.04 * Math.sin(simT * 5.1);
+        energy  = subBass*0.25 + bass*0.38 + mid*0.25 + treble*0.12;
+        sSubBass += 0.28 * (subBass - sSubBass);
+        sBass    += 0.30 * (bass    - sBass);
+        sMid     += 0.38 * (mid     - sMid);
+        sTreble  += 0.55 * (treble  - sTreble);
+        sEnergy  += 0.30 * (energy  - sEnergy);
+        const now = Date.now();
+        beatNow = bass > 0.48 && (now - lastBeatTime) > 200;
+        if (beatNow) lastBeatTime = now;
+        if (simT > 0.1 && Math.abs(Math.sin(simT * 0.135)) > 0.997 && (now - lastBeatTime) > 1200) {
+          triggerBlackout();
+          lastBeatTime = now;
+        }
+        if (simRunning) setTimeout(tick, 16);
+      }
+      tick();
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // BLACKOUT
+    // Also triggers chromatic aberration and occasionally
+    // fires orbital decay and the rare inversion effect.
+    // ─────────────────────────────────────────────────────────
+    function triggerBlackout() {
+      if (beatDropActive) return;
+      beatDropActive = true;
+
+      dom.blackout.style.transition = 'opacity 0.04s';
+      dom.blackout.style.opacity    = '1';
+
+      // Chroma fires as the scene snaps back into view
+      triggerChromaAberration();
+
+      // Occasionally pull a satellite in as the drop hits
+      maybeDecayOnDrop();
+
+      // Rare inversion — only after the blackout lifts, with a long cooldown
+      const doInvert = Math.random() < 0.35 && (Date.now() - inversion.lastTime) > 45000;
+
+      setTimeout(() => {
+        dom.blackout.style.transition = 'opacity 1.6s ease-out';
+        dom.blackout.style.opacity    = '0';
+        if (doInvert) setTimeout(triggerInversion, 300);
+        setTimeout(() => { beatDropActive = false; }, 1700);
+      }, 90);
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // CHROMATIC ABERRATION
+    // Flashes the red/blue fringe overlay and briefly applies
+    // a CSS filter to the WebGL canvas for a colour-shift burst.
+    // ─────────────────────────────────────────────────────────
+    function triggerChromaAberration() {
+      if (chroma.cooldown > 0) return;
+      chroma.cooldown = 30;
+
+      dom.chromaEl.style.opacity = '1';
+
+      const glCanvas = document.querySelector('a-scene canvas');
+      if (glCanvas) {
+        glCanvas.style.filter    = 'saturate(2.8) contrast(1.12)';
+        glCanvas.style.transform = 'scale(1.002) translateX(-1.5px)';
+      }
+
+      setTimeout(() => {
+        dom.chromaEl.style.opacity = '0';
+        if (glCanvas) {
+          glCanvas.style.filter    = '';
+          glCanvas.style.transform = '';
+        }
+      }, 75 + Math.random() * 55);
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // INVERTED MOMENT
+    // Inverts the entire page briefly. Feels like a signal
+    // error — the void becomes white, the blob becomes a hole.
+    // ─────────────────────────────────────────────────────────
+    function triggerInversion() {
+      if (inversion.active) return;
+      inversion.active   = true;
+      inversion.lastTime = Date.now();
+
+      document.body.style.filter = 'invert(1)';
+
+      setTimeout(() => {
+        document.body.style.filter = '';
+        inversion.active = false;
+      }, 1100 + Math.random() * 400);
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // SHADOW CANVAS INIT
+    // Drawn once — a radial gradient faking a projected shadow.
+    // Only the entity's scale and opacity change at runtime.
+    // ─────────────────────────────────────────────────────────
+    function initShadowCanvas() {
+      const canvas = document.getElementById('shadow-canvas');
+      const ctx    = canvas.getContext('2d');
+      const grad   = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+      grad.addColorStop(0.0, 'rgba(18, 0, 0, 0.90)');
+      grad.addColorStop(0.4, 'rgba(8,  0, 0, 0.45)');
+      grad.addColorStop(1.0, 'rgba(0,  0, 0, 0.00)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // EYE CANVAS INIT & DRAW
+    // The eye is redrawn every frame since the pupil dilates
+    // with bass and the eyelids animate on their own schedule.
+    // ─────────────────────────────────────────────────────────
+    function initEyeCanvas() {
+      eyeCtx = document.getElementById('eye-canvas').getContext('2d');
+    }
+
+    function drawEyeTexture() {
+      if (!eyeCtx) return;
+
+      const W  = eyeCtx.canvas.width;
+      const H  = eyeCtx.canvas.height;
+      const cX = W / 2;
+      const cY = H / 2;
+
+      eyeCtx.clearRect(0, 0, W, H);
+
+      // Iris base — dark blood-red circle
+      const irisR = 88;
+      eyeCtx.beginPath();
+      eyeCtx.arc(cX + eye.lookX * 0.4, cY + eye.lookY * 0.4, irisR, 0, Math.PI * 2);
+      eyeCtx.fillStyle = '#180000';
+      eyeCtx.fill();
+
+      // Iris fibers — radiating curves that rotate very slowly
+      eyeCtx.save();
+      eyeCtx.translate(cX + eye.lookX * 0.4, cY + eye.lookY * 0.4);
+      eyeCtx.rotate(eye.irisRotation);
+      const innerEdge = 26 + sBass * 18;
+      for (let i = 0; i < 22; i++) {
+        const a   = (i / 22) * Math.PI * 2;
+        const mid = a + 0.07;
+        eyeCtx.beginPath();
+        eyeCtx.moveTo(Math.cos(a) * innerEdge, Math.sin(a) * innerEdge);
+        eyeCtx.quadraticCurveTo(
+          Math.cos(mid) * (innerEdge + irisR) * 0.5,
+          Math.sin(mid) * (innerEdge + irisR) * 0.5,
+          Math.cos(a + 0.04) * irisR,
+          Math.sin(a + 0.04) * irisR
+        );
+        eyeCtx.strokeStyle = `rgba(${38 + i * 3}, 0, 0, 0.45)`;
+        eyeCtx.lineWidth   = 0.75;
+        eyeCtx.stroke();
+      }
+      eyeCtx.restore();
+
+      // Blood vessels — thin curved lines from center outward
+      const veins = [[-42,-28],[32,-52],[58,12],[-22,62],[62,-34],[-52,38]];
+      veins.forEach(([vx, vy]) => {
+        eyeCtx.beginPath();
+        eyeCtx.moveTo(cX + eye.lookX * 0.25, cY + eye.lookY * 0.25);
+        eyeCtx.quadraticCurveTo(
+          cX + vx * 0.45 + (Math.random() - 0.5) * 6,
+          cY + vy * 0.45 + (Math.random() - 0.5) * 6,
+          cX + vx, cY + vy
+        );
+        eyeCtx.strokeStyle = 'rgba(110, 0, 0, 0.30)';
+        eyeCtx.lineWidth   = 0.55;
+        eyeCtx.stroke();
+      });
+
+      // Pupil — dilates with bass, throbs with heartbeat
+      const pupilR = 20 + sBass * 48 + heartbeatPulse * 30;
+      const pX     = cX + eye.lookX;
+      const pY     = cY + eye.lookY;
+
+      eyeCtx.beginPath();
+      eyeCtx.arc(pX, pY, pupilR, 0, Math.PI * 2);
+      eyeCtx.fillStyle = '#000';
+      eyeCtx.fill();
+
+      // Specular highlight — small bright dot upper-right of pupil
+      eyeCtx.beginPath();
+      eyeCtx.ellipse(
+        pX + pupilR * 0.36, pY - pupilR * 0.36,
+        pupilR * 0.17, pupilR * 0.13,
+        -Math.PI / 4, 0, Math.PI * 2
+      );
+      eyeCtx.fillStyle = 'rgba(255,255,255,0.55)';
+      eyeCtx.fill();
+
+      // Eyelids — compute how closed they are
+      let lidProgress = 0;
+      if      (eye.blinkPhase === 'closing') lidProgress = eye.blinkProgress;
+      else if (eye.blinkPhase === 'closed')  lidProgress = 1;
+      else if (eye.blinkPhase === 'opening') lidProgress = 1 - eye.blinkProgress;
+
+      if (lidProgress > 0.01) {
+        // Top lid descends from above
+        const topY = cY - irisR + (irisR * 1.15 * lidProgress);
+        eyeCtx.beginPath();
+        eyeCtx.moveTo(0, 0);
+        eyeCtx.lineTo(W, 0);
+        eyeCtx.lineTo(W, topY);
+        eyeCtx.quadraticCurveTo(W / 2, topY + 18 * (1 - lidProgress), 0, topY);
+        eyeCtx.closePath();
+        eyeCtx.fillStyle = '#000';
+        eyeCtx.fill();
+
+        // Bottom lid rises from below
+        const botY = cY + irisR - (irisR * 0.95 * lidProgress);
+        eyeCtx.beginPath();
+        eyeCtx.moveTo(0, H);
+        eyeCtx.lineTo(W, H);
+        eyeCtx.lineTo(W, botY);
+        eyeCtx.quadraticCurveTo(W / 2, botY - 10 * (1 - lidProgress), 0, botY);
+        eyeCtx.closePath();
+        eyeCtx.fillStyle = '#000';
+        eyeCtx.fill();
+      }
+
+      // Push the updated pixels to the THREE.js texture
+      const mesh = dom.eyePlane.getObject3D('mesh');
+      if (mesh && mesh.material && mesh.material.map) {
+        mesh.material.map.needsUpdate = true;
+      }
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // FILM GRAIN
+    // ─────────────────────────────────────────────────────────
+    function startNoise() {
+      const canvas = document.getElementById('noise-canvas');
+      const ctx    = canvas.getContext('2d');
+
+      function draw() {
+        const w = window.innerWidth, h = window.innerHeight;
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w; canvas.height = h;
+        }
+        const img  = ctx.createImageData(w, h);
+        const data = img.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const v = Math.random() * 255;
+          data[i] = data[i+1] = data[i+2] = v;
+          data[i+3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        setTimeout(draw, 48);
+      }
+      draw();
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // TIMESTAMP
+    // ─────────────────────────────────────────────────────────
+    function tickTimestamp() {
+      const n = new Date(), pad = v => String(v).padStart(2, '0');
+      dom.timestamp.textContent =
+        `${n.getFullYear()}.${pad(n.getMonth()+1)}.${pad(n.getDate())}  ` +
+        `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // HELPERS
+    // ─────────────────────────────────────────────────────────
+    function toHex(val) {
+      return Math.min(255, Math.max(0, Math.floor(val))).toString(16).padStart(2, '0');
+    }
+
+    function setScale(el, s) {
+      el.setAttribute('scale', `${s} ${s} ${s}`);
+    }
+
+    // Trigger orbital decay on one random in-orbit satellite
+    function maybeDecayOnDrop() {
+      const available = satellites.filter(s => s.state === 'ORBIT');
+      if (available.length > 0 && Math.random() < 0.72) {
+        available[Math.floor(Math.random() * available.length)].state = 'DECAYING';
+      }
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // RENDER LOOP
+    // ─────────────────────────────────────────────────────────
+    let frame = 0, swayT = 0, glitchCooldown = 0, playerOpen = false;
+
+    function loop() {
+      frame++;
+      swayT += 0.007;
+
+      readFFT();
+
+      updateHeartbeat();
+      updateCamera();
+      updateBlobCore();
+      updateBlobShell();
+      updateBlobInner();
+      updateBlobAura();
+      updateShadow();
+      updateEye();
+      updateOrbiters();
+      updateVoidLayers();
+      updateLights();
+      updateFog();
+      updateGlitch();
+      updateChroma();
+
+      requestAnimationFrame(loop);
+    }
+
+
+    // Heartbeat — activates when music goes very quiet
+    function updateHeartbeat() {
+      if (sEnergy < 0.06) {
+        heartbeat.silenceTimer += 16;
+        if (heartbeat.silenceTimer > 2500) heartbeat.active = true;
+      } else {
+        heartbeat.silenceTimer = 0;
+        heartbeat.active       = false;
+      }
+
+      if (heartbeat.active) {
+        heartbeat.phase += 0.055; // ~0.9 Hz
+        heartbeatPulse   = 0.05 + 0.07 * Math.max(0, Math.sin(heartbeat.phase));
+      } else {
+        heartbeatPulse = 0;
+      }
+    }
+
+
+    function updateCamera() {
+      const beatShake    = beatNow ? (Math.random() - 0.5) * 0.034 * (1 + sBass) : 0;
+      const trebleJitter = (Math.random() - 0.5) * sTreble * 0.007;
+      const hbSway       = heartbeat.active ? Math.sin(heartbeat.phase * 0.5) * 0.005 : 0;
+      const x = Math.sin(swayT * 0.58) * (0.010 + sSubBass * 0.020) + beatShake + trebleJitter + hbSway;
+      const y = 1.6 + Math.sin(swayT * 0.44) * (0.006 + sBass * 0.005);
+      const z = dom.rig.getAttribute('position').z;
+      dom.rig.setAttribute('position', `${x.toFixed(4)} ${y.toFixed(4)} ${z}`);
+    }
+
+
+    function updateBlobCore() {
+      const hbScale = heartbeat.active ? heartbeatPulse * 0.4 : 0;
+      const scale   = 1 + sEnergy * 0.35 + sSubBass * 0.26 + (beatNow ? 0.09 : 0) + hbScale;
+      const colorR  = toHex(15  + sBass * 105 + sTreble * 22);
+      const emissR  = toHex(18  + sEnergy * 92 + sMid * 18);
+      // During heartbeat the core goes slightly dimmer and colder
+      const emissI  = heartbeat.active
+        ? (0.35 + heartbeatPulse * 1.2).toFixed(2)
+        : (0.65 + sEnergy * 1.95 + sBass * 1.25 + sTreble * 0.45).toFixed(2);
+
+      setScale(dom.blobCore, scale.toFixed(3));
+      dom.blobCore.setAttribute('material',
+        `color:#${colorR}0000; roughness:0.10; metalness:0.88; emissive:#${emissR}0000; emissiveIntensity:${emissI}`
+      );
+    }
+
+
+    function updateBlobShell() {
+      const scale   = 1.28 + sEnergy * 0.48 + (beatNow ? 0.07 : 0);
+      const colorR  = toHex(10 + sBass * 44 + sTreble * 10);
+      const opacity = (0.09 + sEnergy * 0.14 + sTreble * 0.06).toFixed(2);
+      setScale(dom.blobShell, scale.toFixed(3));
+      dom.blobShell.setAttribute('material',
+        `color:#${colorR}0000; wireframe:true; opacity:${opacity}; transparent:true`
+      );
+    }
+
+
+    function updateBlobInner() {
+      const scale  = 0.28 + sSubBass * 0.50 + sBass * 0.30 + (beatNow ? 0.22 : 0);
+      const colorR = toHex(130 + sBass * 85 + sTreble * 35);
+      const emissI = (1.6 + sBass * 2.6 + sTreble * 0.8 + (beatNow ? 1.4 : 0)).toFixed(1);
+      setScale(dom.blobInner, scale.toFixed(3));
+      dom.blobInner.setAttribute('material',
+        `color:#${colorR}0000; roughness:0; metalness:1; emissive:#${colorR}0000; emissiveIntensity:${emissI}; opacity:0.90; transparent:true`
+      );
+    }
+
+
+    function updateBlobAura() {
+      const scale   = 1.45 + sEnergy * 0.75 + sSubBass * 0.30 + heartbeatPulse * 0.5;
+      const opacity = (0.04 + sBass * 0.20 + sSubBass * 0.08 + heartbeatPulse * 0.12).toFixed(2);
+      setScale(dom.blobAura, scale.toFixed(3));
+      dom.blobAura.setAttribute('material',
+        `color:#2a0000; opacity:${opacity}; transparent:true; side:back`
+      );
+    }
+
+
+    // Shadow — scales and brightens with energy, present even at rest
+    function updateShadow() {
+      const scale   = 4 + sEnergy * 3 + sSubBass * 2 + heartbeatPulse * 1.5;
+      const opacity = (0.28 + sBass * 0.38 + heartbeatPulse * 0.22).toFixed(2);
+      dom.blobShadow.object3D.scale.set(scale, 1, scale);
+      dom.blobShadow.setAttribute('material',
+        `src:#shadow-canvas; transparent:true; shader:flat; opacity:${opacity}; depthWrite:false`
+      );
+    }
+
+
+    // Eye — blink scheduler, gaze wander, canvas redraw, billboard facing
+    function updateEye() {
+      const now = Date.now();
+
+      // Blink lifecycle
+      const BLINK_SPEED = { closing: 0.09, closed: 0.06, opening: 0.07 };
+      if (eye.blinkPhase === 'open' && (now - eye.lastBlink) > eye.nextBlinkIn) {
+        eye.blinkPhase    = 'closing';
+        eye.blinkProgress = 0;
+      }
+      if (eye.blinkPhase !== 'open') {
+        eye.blinkProgress += BLINK_SPEED[eye.blinkPhase] || 0.07;
+        if (eye.blinkProgress >= 1) {
+          eye.blinkProgress = 0;
+          if      (eye.blinkPhase === 'closing') eye.blinkPhase = 'closed';
+          else if (eye.blinkPhase === 'closed')  eye.blinkPhase = 'opening';
+          else if (eye.blinkPhase === 'opening') {
+            eye.blinkPhase  = 'open';
+            eye.lastBlink   = now;
+            eye.nextBlinkIn = 3000 + Math.random() * 6000;
+          }
+        }
+      }
+
+      // Gaze wander — looks around occasionally
+      if (now > eye.nextLook) {
+        eye.targetX = (Math.random() - 0.5) * 26;
+        eye.targetY = (Math.random() - 0.5) * 14;
+        eye.nextLook = now + 1800 + Math.random() * 4500;
+      }
+      eye.lookX += (eye.targetX - eye.lookX) * 0.035;
+      eye.lookY += (eye.targetY - eye.lookY) * 0.035;
+
+      eye.irisRotation += 0.0004;
+
+      // Opacity: dim normally, emerges during heartbeat, briefly flashes on drops
+      const targetOpacity = heartbeat.active
+        ? 0.70 + heartbeatPulse * 0.25
+        : (sEnergy < 0.12 ? 0.25 : 0.06);
+      eyeOpacity += (targetOpacity - eyeOpacity) * 0.018;
+      dom.eyePlane.setAttribute('material',
+        `src:#eye-canvas; transparent:true; shader:flat; opacity:${eyeOpacity.toFixed(3)}; alphaTest:0.01`
+      );
+
+      // Billboard — always faces the camera
+      dom.cam.object3D.getWorldPosition(_camWorldPos);
+      dom.eyePivot.object3D.lookAt(_camWorldPos);
+
+      drawEyeTexture();
+    }
+
+
+    // Orbital decay state machine
+    function updateOrbiters() {
+      const now = Date.now();
+      const orbs = [dom.orbA, dom.orbB, dom.orbC];
+
+      // Random scheduled decay
+      if (now > nextDecayTime) {
+        maybeDecayOnDrop();
+        nextDecayTime = now + 18000 + Math.random() * 22000;
+      }
+
+      satellites.forEach((sat, i) => {
+        const orb = orbs[i];
+
+        switch (sat.state) {
+          case 'ORBIT':
+            sat.angle += sat.speed * (1 + sEnergy * 0.4);
+            break;
+
+          case 'DECAYING':
+            // Spiral in — radius shrinks, orbit accelerates
+            sat.radius  = Math.max(0, sat.radius - 0.016);
+            sat.angle  += sat.speed * 4;
+            if (sat.radius <= 0) {
+              sat.state     = 'ABSORBED';
+              sat.stateTimer = now;
+              sat.absorbFor  = 2200 + Math.random() * 2200;
+              orb.setAttribute('visible', 'false');
+            }
+            break;
+
+          case 'ABSORBED':
+            if ((now - sat.stateTimer) > sat.absorbFor) {
+              sat.state  = 'EMERGING';
+              sat.radius = 0;
+              sat.angle  = Math.random() * Math.PI * 2;
+              orb.setAttribute('visible', 'true');
+            }
+            break;
+
+          case 'EMERGING':
+            sat.radius += 0.007;
+            sat.angle  += sat.speed;
+            if (sat.radius >= sat.baseRadius) {
+              sat.radius = sat.baseRadius;
+              sat.state  = 'ORBIT';
+            }
+            break;
+        }
+
+        if (sat.state !== 'ABSORBED') {
+          orb.object3D.position.set(
+            Math.cos(sat.angle) * sat.radius,
+            sat.height,
+            Math.sin(sat.angle) * sat.radius
+          );
+        }
+
+        // Visual brightness
+        const r      = toHex(6 + sBass * 78 + sTreble * 18);
+        const emissI = (0.55 + sMid * 2.5 + sBass * 1.6).toFixed(1);
+        orb.setAttribute('material',
+          `color:#${r}0000; roughness:0.06; metalness:0.84; emissive:#${r}0000; emissiveIntensity:${emissI}`
+        );
+      });
+    }
+
+
+    // Void depth layers — breathe gently with mid frequencies
+    function updateVoidLayers() {
+      if (frame % 6 !== 0) return;
+      dom.voidD1.setAttribute('material', `color:#030000; opacity:${(0.06 + sMid * 0.10).toFixed(2)}; transparent:true; shader:flat; side:double`);
+      dom.voidD2.setAttribute('material', `color:#020000; opacity:${(0.04 + sMid * 0.07).toFixed(2)}; transparent:true; shader:flat; side:double`);
+      dom.voidD3.setAttribute('material', `color:#010000; opacity:${(0.03 + sMid * 0.05).toFixed(2)}; transparent:true; shader:flat; side:double`);
+    }
+
+
+    function updateLights() {
+      dom.lightMain.setAttribute('light',
+        `type:point; color:#220000; intensity:${(0.8 + sBass*2.6 + sSubBass*1.2 + heartbeatPulse*0.8).toFixed(1)}; distance:${(18 + sEnergy*9).toFixed(1)}`
+      );
+      dom.lightFill.setAttribute('light',
+        `type:point; color:#160000; intensity:${(0.4 + sMid*1.6 + sEnergy*0.9).toFixed(1)}; distance:${(12 + sBass*6).toFixed(1)}`
+      );
+    }
+
+
+    function updateFog() {
+      if (frame % 8 !== 0) return;
+      // Fog thickens slightly during heartbeat — makes the void feel closer
+      const base = heartbeat.active ? 0.11 : 0.09;
+      dom.scene.setAttribute('fog',
+        `type:exponential; color:#000000; density:${(base + sSubBass * 0.012).toFixed(4)}`
+      );
+    }
+
+
+    function updateGlitch() {
+      glitchCooldown--;
+      const shouldGlitch = (beatNow && Math.random() < 0.4)
+        || (sTreble > 0.55 && Math.random() < 0.10)
+        || Math.random() < 0.003;
+
+      if (shouldGlitch && glitchCooldown <= 0) {
+        dom.glitch.style.opacity   = '.12';
+        dom.glitch.style.transform = `translate(${(Math.random()-0.5)*8}px, ${(Math.random()-0.5)*3}px)`;
+        glitchCooldown = 18;
+        setTimeout(() => {
+          dom.glitch.style.opacity   = '0';
+          dom.glitch.style.transform = 'none';
+        }, 55 + Math.random() * 75);
+      }
+    }
+
+
+    // Chroma fires on strong beats too, not just drops
+    function updateChroma() {
+      if (chroma.cooldown > 0) chroma.cooldown--;
+      if (beatNow && Math.random() < 0.3 && chroma.cooldown <= 0) {
+        triggerChromaAberration();
+      }
+    }
+
+
+    // ─────────────────────────────────────────────────────────
+    // UI
+    // ─────────────────────────────────────────────────────────
+    function togglePlayer() {
+      playerOpen = !playerOpen;
+      dom.scPanel.classList.toggle('open', playerOpen);
+      dom.scTab.textContent = playerOpen ? '▼ PLAYER' : '▲ PLAYER';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('sc-url').addEventListener('keydown', e => {
+        if (e.key === 'Enter') goToCapture();
+      });
+    });
+
+  </script>
+</body>
+</html>
